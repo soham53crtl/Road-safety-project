@@ -9,12 +9,15 @@ from typing import List, Literal, Optional, Dict
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .curves import Curve, CurveIndex
 from .engine import (PROFILES, CONDITION_FACTOR, SessionState, Telemetry, evaluate)
 from .osm_fetch import fetch_curves_around
 from .sos import router as sos_router
+from .state import last_telemetry
 
 CURVES_FILE = os.environ.get("CURVES_FILE",
                              os.path.join(os.path.dirname(__file__), "..", "data", "curves_sample.json"))
@@ -87,6 +90,8 @@ def speed_evaluate(body: TelemetryIn):
     """Call once per GPS tick (about 1-5 Hz). Returns what the vehicle must do now."""
     state = sessions.setdefault(body.device_id, SessionState())
     decision = evaluate(state, Telemetry(**body.model_dump()), index)
+    last_telemetry[body.device_id] = {**body.model_dump(), "level_name": decision.level_name,
+                                      "curve_id": decision.curve_id, "seen_at": time.time()}
     if decision.event:
         _log({"ts": body.ts, "device_id": body.device_id, "vehicle": body.vehicle_type,
               "event": decision.event, "curve_id": decision.curve_id,
@@ -131,3 +136,20 @@ def profiles():
 def interventions(limit: int = 50):
     """Recent auto-slow starts/ends and driver overrides (audit trail)."""
     return recent_events[-limit:]
+
+
+# Serve the front-ends from the same server (one terminal, one port, no CORS/port confusion):
+#   http://127.0.0.1:8000/sos-app/                     phone SOS page
+#   http://127.0.0.1:8000/demo/sos-dashboard.html      control-room dashboard
+#   http://127.0.0.1:8000/demo/                        speed demo
+_ROOT = os.path.join(os.path.dirname(__file__), "..")
+for _mount, _folder in (("/sos-app", "sos"), ("/demo", "demo")):
+    _path = os.path.join(_ROOT, _folder)
+    if os.path.isdir(_path):
+        app.mount(_mount, StaticFiles(directory=_path, html=True), name=_folder)
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    """Landing page linking the speed website, SOS app, dashboard and API docs."""
+    return FileResponse(os.path.join(_ROOT, "index.html"))

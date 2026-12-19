@@ -126,6 +126,7 @@ select{padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(-
     lights.className='lights';document.body.style.background='';
     if(wake){try{wake.release();}catch(e){}wake=null;}
   }
+  if(location.pathname.indexOf('/sos-app')===0){document.getElementById('hook').value=location.origin+'/sos';}
   var devId='dev-'+Math.random().toString(36).slice(2,8),skipManual=false;
   function sendBackend(trigger,tries){
     var u=hook.value.trim();if(!u)return;

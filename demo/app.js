@@ -51,6 +51,7 @@ const speedChart = new Chart(ctx, {
   }
 });
 
+if (location.pathname.indexOf("/demo") === 0) { document.getElementById("apiUrl").value = location.origin; }
 const api = () => document.getElementById("apiUrl").value.replace(/\/$/, "");
 
 document.getElementById("startSpeed").oninput = (e) => {
@@ -254,3 +255,25 @@ document.getElementById("startBtn").onclick = async () => {
 
 // Auto-load curves on open
 loadCurves();
+
+// ---- SOS connection: send a crash alert for the simulated vehicle ----
+document.getElementById("sosBtn").onclick = async () => {
+  let lat = null, lon = null;
+  if (vehicleMarker) { const p = vehicleMarker.getLatLng(); lat = p.lat; lon = p.lng; }
+  else if (curves.length) { lat = curves[0].lat; lon = curves[0].lon; }
+  const speed = parseFloat(document.getElementById("mSpeed").textContent);
+  const veh = document.getElementById("vehicle").value;
+  const out = document.getElementById("reason");
+  try {
+    const r = await fetch(`${api()}/sos`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_id: "sim-" + veh, trigger: "crash", vehicle_type: veh, lat, lon,
+                             speed_kmh: isNaN(speed) ? null : speed, message: "Simulated crash from speed demo" })
+    });
+    const j = await r.json();
+    out.textContent = `SOS sent (ID ${j.id}). Open the SOS Dashboard to see the alert.` +
+      (j.nearest_police ? ` Nearest police: ${j.nearest_police.name}, ${j.nearest_police.distance_km} km.` : "");
+  } catch (e) {
+    out.textContent = `Could not send SOS: ${e.message}. Is the backend running?`;
+  }
+};

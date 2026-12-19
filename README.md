@@ -1,4 +1,20 @@
-# Curve-Aware Speed Management Backend
+# Road Safety System: curve speed management + crash SOS
+
+**Quick start (Windows):** double-click `start-sos.bat`. Home page opens with links to everything.
+
+| Page | URL (local) |
+|---|---|
+| Home | http://127.0.0.1:8000/ |
+| Speed website (live curve simulator, has a "Simulate Crash -> SOS" button) | http://127.0.0.1:8000/demo/ |
+| SOS app for the vehicle phone | http://127.0.0.1:8000/sos-app/ |
+| SOS control-room dashboard | http://127.0.0.1:8000/demo/sos-dashboard.html |
+| API docs | http://127.0.0.1:8000/docs |
+
+Flow: phone GPS ticks -> `/speed/evaluate` (curve warnings) -> crash or SOS press -> `/sos` (adds last speed and
+vehicle type, nearest police, optional SMS) -> dashboard shows the alert live. For a phone, run `ngrok http 8000`
+and open the https link (GPS, motion sensor and siren need HTTPS).
+
+## Curve-Aware Speed Management Backend
 
 Given a vehicle's live position/speed, finds the curve ahead, computes the safe entry
 speed for that vehicle type, warns the driver, and, only if the driver does not

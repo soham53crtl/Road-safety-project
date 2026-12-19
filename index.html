@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road Safety System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f4f4f6;--fg:#15151a;--card:#fff;--mut:#6b6b76;--bd:#dcdce2;--red:#e5252a;--acc:#1e5bff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e12;--fg:#f2f2f5;--card:#1a1a21;--mut:#9a9aa6;--bd:#2c2c36}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px}
+h1{margin:0 0 6px;font-size:28px}.sub{color:var(--mut);margin:0 0 20px}
+.status{display:inline-block;padding:4px 12px;border-radius:99px;font-size:13px;border:1px solid var(--bd);background:var(--card);margin-bottom:20px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#999;margin-right:6px}
+.dot.ok{background:#1fa855}.dot.off{background:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;transition:transform .1s}
+a.card:hover{transform:translateY(-2px);border-color:var(--acc)}
+.card h2{margin:0 0 6px;font-size:18px}.card p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
+.sos{border-left:6px solid var(--red)}
+.flow{margin-top:28px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;font-size:14px;line-height:1.7}
+.flow b{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<h1>🛣️ Road Safety System</h1>
+<p class="sub">Curve-aware speed management + crash detection SOS, connected in one platform.</p>
+<div class="status"><span class="dot" id="dot"></span><span id="st">checking backend…</span></div>
+<div class="grid">
+  <a class="card" id="l-demo" href="demo/"><h2>🏍️ Speed Website</h2><p>Live curve simulator. Warns the driver, then gently limits speed before a dangerous curve.</p></a>
+  <a class="card sos" id="l-sos" href="sos-app/"><h2>🚨 SOS App (vehicle phone)</h2><p>Siren, live GPS, auto crash detection with 10 sec cancel, alerts police dashboard.</p></a>
+  <a class="card sos" id="l-dash" href="demo/sos-dashboard.html"><h2>📡 SOS Dashboard</h2><p>Control room view. New alerts blink and beep, with map, nearest police and Acknowledge / Resolve.</p></a>
+  <a class="card" id="l-docs" href="docs"><h2>⚙️ API Docs</h2><p>/speed/evaluate, /sos, /curves and more. Try every endpoint in the browser.</p></a>
+</div>
+<div class="flow">
+  <b>How it connects:</b> vehicle phone sends GPS ticks to <b>/speed/evaluate</b> (curve warnings) &rarr; on crash or SOS press the phone posts to <b>/sos</b> &rarr; backend adds last speed and vehicle type, finds nearest police, optionally sends SMS &rarr; <b>dashboard</b> shows the alert live. Phone also opens a 112 call / SMS as backup.
+</div>
+</main>
+<script>
+(function(){
+  var gh=location.hostname.indexOf('github.io')>-1;
+  if(gh){document.getElementById('l-sos').href='sos/';}
+  var dot=document.getElementById('dot'),st=document.getElementById('st');
+  fetch('health').then(function(r){return r.json();}).then(function(j){
+    dot.className='dot ok';st.textContent='Backend online · '+j.curves_loaded+' curves loaded';
+  }).catch(function(){
+    dot.className='dot off';st.textContent=gh?'Static view (backend not hosted). SOS page works offline; speed demo needs the backend.':'Backend offline. Start it with start-sos.bat';
+  });
+})();
+</script>
+</body>
+</html>

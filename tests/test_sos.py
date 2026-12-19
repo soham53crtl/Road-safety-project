@@ -41,3 +41,23 @@ def test_test_trigger_skips_notifications(monkeypatch):
     _no_police(monkeypatch)
     a = client.post("/sos", json={"device_id": "t", "trigger": "test", "lat": 1, "lon": 2}).json()
     assert a["notifications"] == [] and a["nearest_police"] is None
+
+
+def test_frontends_served_by_backend():
+    assert client.get("/sos-app/").status_code == 200
+    assert client.get("/demo/sos-dashboard.html").status_code == 200
+
+
+def test_landing_page_served():
+    r = client.get("/")
+    assert r.status_code == 200 and "Road Safety System" in r.text
+
+
+def test_sos_uses_speed_engine_context(monkeypatch):
+    _no_police(monkeypatch)
+    client.post("/speed/evaluate", json={"device_id": "ctx1", "vehicle_type": "bike", "lat": 22.6437,
+                                         "lon": 88.4, "heading": 0, "speed_kmh": 70})
+    a = client.post("/sos", json={"device_id": "ctx1", "trigger": "crash"}).json()
+    assert a["vehicle_context"]["vehicle_type"] == "bike"
+    assert a["speed_kmh"] == 70 and a["lat"] == 22.6437
+    assert a["maps_link"] is not None

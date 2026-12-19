@@ -18,6 +18,8 @@ from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from .state import last_telemetry
+
 router = APIRouter(prefix="/sos", tags=["sos"])
 
 SOS_LOG = os.environ.get("SOS_LOG", os.path.join(os.path.dirname(__file__), "..", "sos_alerts.jsonl"))
@@ -137,6 +139,18 @@ def _persist(alert: dict) -> None:
 def create_alert(body: SosIn):
     has_fix = body.lat is not None and body.lon is not None
     alert = body.model_dump()
+    ctx = last_telemetry.get(body.device_id)
+    if ctx and time.time() - ctx.get("seen_at", 0) < 120:
+        # connect with the speed engine: fill gaps from the last telemetry tick (< 2 min old)
+        alert["vehicle_context"] = {"vehicle_type": ctx.get("vehicle_type"), "speed_kmh": ctx.get("speed_kmh"),
+                                    "speed_level": ctx.get("level_name"), "curve_id": ctx.get("curve_id")}
+        alert["vehicle_type"] = alert.get("vehicle_type") or ctx.get("vehicle_type")
+        if alert.get("speed_kmh") is None:
+            alert["speed_kmh"] = ctx.get("speed_kmh")
+        if not has_fix:
+            alert["lat"], alert["lon"] = ctx.get("lat"), ctx.get("lon")
+            body.lat, body.lon = alert["lat"], alert["lon"]
+            has_fix = body.lat is not None and body.lon is not None
     alert.update({
         "id": uuid.uuid4().hex[:8],
         "status": "new",

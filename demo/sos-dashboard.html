@@ -35,6 +35,7 @@ button,a.b{padding:8px 12px;border-radius:8px;border:1px solid var(--bd);backgro
 <main id="list"><div class="mut">No alerts yet.</div></main>
 <script>
 var seen={}, first=true, ctx=null;
+if(location.pathname.indexOf('/demo')===0){document.getElementById('api').value=location.origin;}
 var api=function(){return document.getElementById('api').value.replace(/\/$/,'');};
 function beep(){
   try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();var o=ctx.createOscillator();o.type='square';o.frequency.value=880;o.connect(ctx.destination);o.start();setTimeout(function(){o.stop();},400);}catch(e){}
