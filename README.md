@@ -1,0 +1,49 @@
+# Curve-Aware Speed Management Backend
+
+Given a vehicle's live position/speed, finds the curve ahead, computes the safe entry
+speed for that vehicle type, warns the driver, and, only if the driver does not
+respond, commands a gentle automatic speed limit.
+
+## Run
+    pip install -r requirements.txt
+    python -m pytest -q          # 8 tests
+    python simulate.py           # closed-loop scenarios (bike / car / truck)
+    uvicorn app.main:app --reload   # docs at http://127.0.0.1:8000/docs
+
+## API
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /speed/evaluate | Send one telemetry tick, get the decision (level, alert, speed cap) |
+| PUT | /curves | Load curve table from the geometry pipeline |
+| GET | /curves, /profiles, /interventions, /health | Inspect |
+
+Example request: `{"device_id":"b1","vehicle_type":"bike","lat":22.6437,"lon":88.4,"heading":0,"speed_kmh":70}`
+
+Key response fields: `level_name`, `action` (none | warn | limit_speed), `safe_speed_kmh`,
+`speed_cap_kmh`, `decel_cmd`, `haptic_hz`, `led`, `brake_light`, `hazard`, `reachable`, `reason`.
+
+## How it decides
+1. Curve ahead = position AND heading match (ignores parallel roads and opposite carriageway).
+2. `v_safe = sqrt(a_lat x radius)`; a_lat per vehicle (bike 2.5, car 3.0, truck 1.8 m/s2)
+   times condition factor (dry 1.0, night 0.9, wet 0.7, fog 0.65).
+3. `needed_decel = (v^2 - v_safe^2) / (2 x distance)` -> ADVISORY / WARNING / URGENT / INTERVENE.
+4. Driver responding = measured deceleration is at least 60% of needed.
+5. Auto-slow starts only if: not responding for 1.5 s (or physically needed immediately),
+   GPS accuracy <= 15 m, curve confidence >= 0.7, no driver override.
+6. Command: gentle decel (bike <= 1.2, car <= 2.5, truck <= 1.8 m/s2) to 105% of v_safe,
+   brake lights + hazards on, control returned once target speed is reached.
+
+## Safety design (say this to judges)
+- Warn first; auto-slow is a fallback, never the first response.
+- Bikes: throttle limiting only. No automatic braking (it can destabilise a leaning bike).
+- Withholds intervention on poor GPS or uncertain geometry, and says so in `reason`.
+- If auto-slow cannot be enough (`reachable=false`) it tells the driver to brake.
+- Driver can override; every start/end/override is logged to `interventions.jsonl`.
+
+## Limits and next steps
+- `data/curves_sample.json` is SAMPLE data on a straight north-south line. Replace via
+  `PUT /curves` with the geometry pipeline output (emit both travel directions per curve).
+- Real actuation needs vehicle integration (ride-by-wire / ECU / retarder). This backend
+  produces the command; the vehicle-side controller must enforce its own safety limits.
+- Thresholds are literature-based starting values; tune with real ride data.
+- Sessions are in memory; use Redis/DB for multiple server instances.

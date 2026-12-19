@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Speed Management — Live Curve Simulator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="panel">
+    <div>
+      <h1>Speed Management Simulator</h1>
+      <div class="sub">Click any curve on the map or pick one below</div>
+    </div>
+
+    <div>
+      <label for="apiUrl">Backend API URL</label>
+      <input id="apiUrl" type="text" value="http://127.0.0.1:8000" />
+    </div>
+
+    <button class="btn-sec" id="loadBtn">1. Load Curves from Backend</button>
+
+    <div>
+      <label for="curveSelect">Selected Curve</label>
+      <select id="curveSelect">
+        <option value="">Load curves first...</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="vehicle">Vehicle</label>
+        <select id="vehicle">
+          <option value="bike">Bike (1.2 m/s² cap)</option>
+          <option value="car">Car (2.5 m/s² cap)</option>
+          <option value="truck">Truck (1.8 m/s² cap)</option>
+        </select>
+      </div>
+      <div>
+        <label for="condition">Condition</label>
+        <select id="condition">
+          <option value="dry">Dry</option>
+          <option value="wet">Wet</option>
+          <option value="night">Night</option>
+          <option value="fog">Fog</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label for="startSpeed"><span>Start Speed</span><strong id="speedLabel">80 km/h</strong></label>
+      <input id="startSpeed" type="range" min="20" max="120" step="1" value="80" />
+    </div>
+
+    <div>
+      <label for="startDist"><span>Start Distance Before Curve</span><strong id="distLabel">160 m</strong></label>
+      <input id="startDist" type="range" min="50" max="300" step="10" value="160" />
+    </div>
+
+    <div class="row">
+      <button class="btn-primary" id="startBtn">2. Start Auto-Slow</button>
+      <button class="btn-stop" id="stopBtn">Stop / Reset</button>
+    </div>
+
+    <div id="ledBar" class="led-bar led-off">
+      <span id="levelText">CLEAR</span>
+      <span id="ledText">LED: OFF</span>
+    </div>
+
+    <div class="card metrics">
+      <div><span class="sub">Current Speed</span><div class="metric-val" id="mSpeed">—</div></div>
+      <div><span class="sub">Safe Curve Speed</span><div class="metric-val" id="mSafe">—</div></div>
+      <div><span class="sub">Distance Ahead</span><div class="metric-val" id="mDist">—</div></div>
+      <div><span class="sub">Curve Radius</span><div class="metric-val" id="mRadius">—</div></div>
+      <div><span class="sub">Action</span><div class="metric-val metric-sm" id="mAction">—</div></div>
+      <div><span class="sub">Brake Light</span><div class="metric-val metric-sm" id="mBrake">OFF</div></div>
+    </div>
+
+    <div class="card">
+      <div class="sub">Backend Decision Reason</div>
+      <div id="reason">Waiting to load curves...</div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="map"></div>
+    <div id="chart-wrap"><canvas id="speedChart"></canvas></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

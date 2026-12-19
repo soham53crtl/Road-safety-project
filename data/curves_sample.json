@@ -1,0 +1,6 @@
+[
+  {"id": "C1", "name": "SAMPLE gentle bend", "lat": 22.6090, "lon": 88.4000, "heading": 0, "radius_m": 120, "length_m": 100, "confidence": 0.95},
+  {"id": "C2", "name": "SAMPLE medium curve", "lat": 22.6270, "lon": 88.4000, "heading": 0, "radius_m": 60,  "length_m": 90,  "confidence": 0.95},
+  {"id": "C3", "name": "SAMPLE sharp curve",  "lat": 22.6450, "lon": 88.4000, "heading": 0, "radius_m": 35,  "length_m": 60,  "confidence": 0.9},
+  {"id": "C4", "name": "SAMPLE uncertain OSM curve", "lat": 22.6630, "lon": 88.4000, "heading": 0, "radius_m": 30, "length_m": 60, "confidence": 0.4}
+]
