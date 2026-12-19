@@ -51,8 +51,8 @@ select{padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(-
     <select id="sens" style="flex:1"><option value="25">Sensitive</option><option value="35" selected>Normal</option><option value="50">Hard impact only</option></select>
     <button id="test" style="flex:1">Test crash</button>
   </div>
-  <input id="hook" type="url" placeholder="Optional server webhook URL (auto-sends data)" style="margin-top:10px">
-  <small>On impact: 10 sec countdown, then siren starts, location is sent to your webhook and SMS to 112 opens. Keep this page open on the vehicle phone.</small>
+  <input id="hook" type="url" placeholder="Backend SOS URL e.g. http://127.0.0.1:8000/sos" style="margin-top:10px">
+  <small>On impact: 10 sec countdown, then siren starts, the alert goes to your backend (police dashboard + SMS) and SMS to 112 opens. Keep this page open on the vehicle phone.</small>
 </div>
 <div class="card">
   <div class="lbl">Emergency contact number (optional)</div>
@@ -126,11 +126,21 @@ select{padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(-
     lights.className='lights';document.body.style.background='';
     if(wake){try{wake.release();}catch(e){}wake=null;}
   }
+  var devId='dev-'+Math.random().toString(36).slice(2,8),skipManual=false;
+  function sendBackend(trigger,tries){
+    var u=hook.value.trim();if(!u)return;
+    tries=tries||0;
+    var body={device_id:devId,trigger:trigger,lat:pos?pos.latitude:null,lon:pos?pos.longitude:null,gps_accuracy_m:pos?pos.accuracy:null,speed_kmh:(pos&&pos.speed!=null)?pos.speed*3.6:null,contact_phone:document.getElementById('phone').value||null,message:msg()};
+    fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})
+      .then(function(j){status.textContent='Alert sent to server (ID '+j.id+')'+(j.nearest_police?'. Nearest police: '+j.nearest_police.name+', '+j.nearest_police.distance_km+' km':'.');})
+      .catch(function(){if(tries<3){setTimeout(function(){sendBackend(trigger,tries+1);},4000);}else status.textContent='Server unreachable. Call 112 now.';});
+  }
   btn.onclick=function(){
     on=!on;
     btn.classList.toggle('on',on);
     btn.textContent=on?'STOP':'SOS';
-    if(on){startSiren();status.textContent='Siren active. Share your location now.';}
+    if(on){startSiren();status.textContent='Siren active. Share your location now.';if(!skipManual)sendBackend('manual');}
     else{stopSiren();status.textContent='';}
   };
   document.getElementById('phone').oninput=links;
@@ -160,11 +170,10 @@ select{padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(-
     },1000);
   }
   function fire(){
-    if(!on)btn.click();
+    skipManual=true;if(!on)btn.click();skipManual=false;
     links();
     status.textContent='Crash SOS triggered.';
-    var h=hook.value.trim();
-    if(h){try{fetch(h,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'crash',lat:pos?pos.latitude:null,lng:pos?pos.longitude:null,accuracy:pos?pos.accuracy:null,time:new Date().toISOString(),message:msg()})}).catch(function(){});}catch(e){}}
+    sendBackend('crash');
     window.location.href=document.getElementById('psms').href;
   }
   document.getElementById('cancel').onclick=function(){clearInterval(cd);cd=null;ov.style.display='none';};

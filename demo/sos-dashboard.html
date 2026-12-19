@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SOS Control Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f4f4f6;--fg:#15151a;--card:#fff;--mut:#6b6b76;--bd:#dcdce2;--red:#e5252a;--ok:#1fa855;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e12;--fg:#f2f2f5;--card:#1a1a21;--mut:#9a9aa6;--bd:#2c2c36}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+header{padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--bd)}
+h1{font-size:18px;margin:0;flex:1}
+input{padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);min-width:240px}
+main{max-width:900px;margin:0 auto;padding:16px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;border-left:6px solid var(--bd)}
+.card.new{border-left-color:var(--red);animation:blink 1s infinite alternate}
+.card.acknowledged{border-left-color:#e0a800}
+.card.resolved{border-left-color:var(--ok);opacity:.7}
+@keyframes blink{from{background:var(--card)}to{background:rgba(229,37,42,.12)}}
+.top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.mut{color:var(--mut);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,a.b{padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);text-decoration:none;font-size:14px;cursor:pointer}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;background:var(--red);color:#fff}
+.tag.test{background:#888}.tag.manual{background:#e0a800}
+#stat{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚨 SOS Control Dashboard</h1>
+  <input id="api" value="http://127.0.0.1:8000" aria-label="API URL">
+  <span id="stat">connecting…</span>
+</header>
+<main id="list"><div class="mut">No alerts yet.</div></main>
+<script>
+var seen={}, first=true, ctx=null;
+var api=function(){return document.getElementById('api').value.replace(/\/$/,'');};
+function beep(){
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();var o=ctx.createOscillator();o.type='square';o.frequency.value=880;o.connect(ctx.destination);o.start();setTimeout(function(){o.stop();},400);}catch(e){}
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function render(items){
+  var el=document.getElementById('list');
+  if(!items.length){el.innerHTML='<div class="mut">No alerts yet.</div>';return;}
+  el.innerHTML=items.map(function(a){
+    var p=a.nearest_police;
+    var t=new Date(a.received_at*1000).toLocaleString();
+    return '<div class="card '+esc(a.status)+'"><div class="top"><span><span class="tag '+esc(a.trigger)+'">'+esc(a.trigger.toUpperCase())+'</span> '+esc(a.device_id)+'</span><span class="mut">'+esc(t)+'</span></div>'
+    +'<div class="mut" style="margin-top:6px">'+(a.lat!=null?esc(a.lat.toFixed(6))+', '+esc(a.lon.toFixed(6))+(a.gps_accuracy_m!=null?' (±'+Math.round(a.gps_accuracy_m)+' m)':''):'No GPS fix')+(a.speed_kmh!=null?' · '+Math.round(a.speed_kmh)+' km/h':'')+' · status: <b>'+esc(a.status)+'</b></div>'
+    +(p?'<div style="margin-top:6px">Nearest police: <b>'+esc(p.name)+'</b> ('+esc(p.distance_km)+' km)'+(p.phone?' · '+esc(p.phone):'')+'</div>':'<div class="mut" style="margin-top:6px">Call '+esc(a.emergency_number)+'</div>')
+    +'<div class="row">'+(a.maps_link?'<a class="b" target="_blank" rel="noopener" href="'+esc(a.maps_link)+'">Open map</a>':'')
+    +(p?'<a class="b" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+esc(a.lat)+','+esc(a.lon)+'&origin='+esc(p.lat)+','+esc(p.lon)+'">Route from police</a>':'')
+    +'<a class="b" href="tel:'+esc(a.emergency_number)+'">Call 112</a>'
+    +(a.status==='new'?'<button onclick="setS(\''+esc(a.id)+'\',\'acknowledged\')">Acknowledge</button>':'')
+    +(a.status!=='resolved'?'<button onclick="setS(\''+esc(a.id)+'\',\'resolved\')">Resolve</button>':'')
+    +'</div></div>';
+  }).join('');
+}
+function setS(id,s){
+  fetch(api()+'/sos/'+id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s})}).then(poll);
+}
+function poll(){
+  fetch(api()+'/sos/alerts?limit=50').then(function(r){return r.json();}).then(function(items){
+    document.getElementById('stat').textContent='live · '+items.length+' alerts';
+    var fresh=items.filter(function(a){return !seen[a.id]&&a.status==='new'&&a.trigger!=='test';});
+    items.forEach(function(a){seen[a.id]=1;});
+    if(!first&&fresh.length)beep();
+    first=false;render(items);
+  }).catch(function(){document.getElementById('stat').textContent='server unreachable';});
+}
+setInterval(poll,3000);poll();
+</script>
+</body>
+</html>

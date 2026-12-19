@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from .curves import Curve, CurveIndex
 from .engine import (PROFILES, CONDITION_FACTOR, SessionState, Telemetry, evaluate)
 from .osm_fetch import fetch_curves_around
+from .sos import router as sos_router
 
 CURVES_FILE = os.environ.get("CURVES_FILE",
                              os.path.join(os.path.dirname(__file__), "..", "data", "curves_sample.json"))
@@ -29,6 +30,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(sos_router)
 
 index = CurveIndex.from_file(CURVES_FILE)
 sessions: Dict[str, SessionState] = {}
